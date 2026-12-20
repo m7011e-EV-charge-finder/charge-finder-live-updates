@@ -1,0 +1,21 @@
+{
+  "name": "charge-finder-live-updates",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "redis": "^6.4.0",
+    "swagger-ui-express": "^5.0.1",
+    "ws": "^8.18.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "supertest": "^7.0.0",
+    "vitest": "^5.1.2"
+  }
+}

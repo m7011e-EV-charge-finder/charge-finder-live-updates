@@ -1,0 +1,44 @@
+asyncapi: 3.0.0
+info:
+  title: Charge Finder — Live Updates Stream
+  version: 1.0.0
+  description: Event contract for real-time EV station availability updates published over Redis Pub/Sub and fanned out to clients via SSE.
+channels:
+  availabilityUpdates:
+    address: live:availability:updates
+    messages:
+      stationAvailabilityUpdated:
+        payload:
+          type: object
+          required: [nobilId, available, charging, outOfOrder, totalKnown, hasAvailable, updatedAt]
+          properties:
+            nobilId:
+              type: string
+              pattern: '^[A-Z]{3}_\d+$'
+              example: SWE_70919
+            available:
+              type: integer
+              minimum: 0
+            charging:
+              type: integer
+              minimum: 0
+            outOfOrder:
+              type: integer
+              minimum: 0
+            totalKnown:
+              type: integer
+              minimum: 0
+            hasAvailable:
+              type: boolean
+            updatedAt:
+              type: string
+              format: date-time
+operations:
+  publishAvailability:
+    action: send
+    channel:
+      $ref: '#/channels/availabilityUpdates'
+  subscribeAvailability:
+    action: receive
+    channel:
+      $ref: '#/channels/availabilityUpdates'

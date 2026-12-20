@@ -1,0 +1,126 @@
+name: CI - Build, Test and Push Live Updates Service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "openapi.yaml"
+      - "asyncapi.yaml"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "vitest.config.js"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "openapi.yaml"
+      - "asyncapi.yaml"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "vitest.config.js"
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: read
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Check if image inputs changed
+        id: image_changes
+        uses: dorny/paths-filter@v4
+        with:
+          base: ${{ github.ref }}
+          filters: |
+            image:
+              - "src/**"
+              - "openapi.yaml"
+              - "asyncapi.yaml"
+              - "package.json"
+              - "package-lock.json"
+              - "Dockerfile"
+              - ".dockerignore"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm test
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.image_changes.outputs.image == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        if: steps.image_changes.outputs.image == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.image_changes.outputs.image == 'true' }}
+          tags: |
+            ghcr.io/m7011e-ev-charge-finder/charge-finder-live-updates:${{ github.sha }}
+            ghcr.io/m7011e-ev-charge-finder/charge-finder-live-updates:latest
+
+      - name: Generate infra app token
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.image_changes.outputs.image == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: m7011e-EV-charge-finder
+          repositories: charge-finder-infra
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout infra repo
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.image_changes.outputs.image == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: m7011e-EV-charge-finder/charge-finder-infra
+          token: ${{ steps.app-token.outputs.token }}
+          path: infra
+
+      - name: Update manifest image tag and open PR
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.image_changes.outputs.image == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          cd infra
+          BRANCH="deploy/live-updates-${GITHUB_SHA::7}"
+          git config user.name "m7011e-charge-finder-dispatcher[bot]"
+          git config user.email "m7011e-charge-finder-dispatcher[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          sed -i "s|value: .* # image-tag|value: \"${GITHUB_SHA}\" # image-tag|" argocd/apps/live-updates-app.yaml
+          git add argocd/apps/live-updates-app.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy live-updates-service ${GITHUB_SHA::7}"
+            git push origin "$BRANCH"
+            gh pr create \
+              --title "Deploy live-updates-service ${GITHUB_SHA::7}" \
+              --body "Automated image tag update from \`charge-finder-live-updates\` commit \`${GITHUB_SHA}\`." \
+              --base main \
+              --head "$BRANCH"
+          fi

@@ -1,0 +1,157 @@
+openapi: 3.0.3
+info:
+  title: Charge Finder — Live Updates API
+  version: 1.0.0
+  description: Real-time EV charger availability microservice consuming NOBIL Real-time WebSocket updates and streaming aggregated station status via SSE and Redis Pub/Sub.
+servers:
+  - url: https://group-12-m7011e-ltu.se
+    description: Production (K3s cluster)
+  - url: http://localhost:3002
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags: [System]
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: live-updates-service
+                  upstreamConnected:
+                    type: boolean
+                  activeClients:
+                    type: integer
+
+  /api/live/availability:
+    get:
+      summary: Batch-lookup current availability for 1–100 stations
+      tags: [Live Updates]
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Comma-separated NOBIL station IDs (1–100, e.g. SWE_00001,SWE_70919)
+          schema:
+            type: string
+            example: SWE_00001,SWE_70919
+      responses:
+        "200":
+          description: Map of station IDs to availability summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  availability:
+                    type: object
+                    additionalProperties:
+                      $ref: "#/components/schemas/StationAvailability"
+                  source:
+                    type: string
+                    enum: [redis, memory]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/live/availability/{id}:
+    get:
+      summary: Get current availability for a single station
+      tags: [Live Updates]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: SWE_00001
+      responses:
+        "200":
+          description: Station availability summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  availability:
+                    $ref: "#/components/schemas/StationAvailability"
+                  source:
+                    type: string
+                    enum: [redis, memory]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: No live availability recorded for station yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/live/stream:
+    get:
+      summary: Subscribe to real-time station availability updates (SSE)
+      tags: [Live Updates]
+      parameters:
+        - name: ids
+          in: query
+          required: false
+          description: Optional comma-separated NOBIL station IDs (1–100) to filter stream events
+          schema:
+            type: string
+            example: SWE_00001,SWE_70919
+      responses:
+        "200":
+          description: Server-Sent Events stream (`connected` and `availability` events)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+components:
+  schemas:
+    StationAvailability:
+      type: object
+      properties:
+        nobilId:
+          type: string
+          example: SWE_00001
+        available:
+          type: integer
+          example: 2
+        charging:
+          type: integer
+          example: 2
+        outOfOrder:
+          type: integer
+          example: 0
+        totalKnown:
+          type: integer
+          example: 4
+        hasAvailable:
+          type: boolean
+          example: true
+        updatedAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+  responses:
+    BadRequest:
+      description: Invalid query or path parameter
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
