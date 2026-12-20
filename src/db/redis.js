@@ -25,6 +25,7 @@ export async function connectRedis() {
   return client;
 }
 
+
 export async function setStationAvailability(summary) {
   try {
     if (!client?.isReady) return false;
