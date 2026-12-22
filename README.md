@@ -32,6 +32,23 @@ Node.js / Express 5 microservice that consumes **NOBIL Real-time** WebSocket ava
 - `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `LIVE_CACHE_TTL` (`86400`), `LIVE_REDIS_CHANNEL` (`live:availability:updates`)
 - `NOBIL_REALTIME_TOKEN_URL`, `NOBIL_REALTIME_API_KEY`, `NOBIL_COUNTRY_PREFIX` (`SWE_`), `MOCK_MODE`, `ENABLE_UPSTREAM_CONSUMER`
 
+## Coverage Report
+
+Backend code coverage was done using automated testing and exceeded the minimum requirement of 50% code coverage for the backend microservices.
+
+File             | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-----------------|---------|----------|---------|---------|-------------------
+All files        |   96.25 |    87.32 |   95.74 |     100 |
+ src             |   98.33 |    95.45 |     100 |     100 |
+  app.js         |    98.3 |     92.3 |     100 |     100 | 92,113
+  config.js      |     100 |      100 |     100 |     100 |
+ src/db          |   88.88 |    71.42 |   81.81 |     100 |
+  redis.js       |   88.88 |    71.42 |   81.81 |     100 | 9-45
+ src/services    |   97.53 |    85.71 |     100 |     100 |
+  aggregator.js  |     100 |    86.11 |     100 |     100 | 24-26,54,79
+  broadcaster.js |   96.87 |    94.11 |     100 |     100 | 33
+  nobilStream.js |   96.38 |    80.64 |     100 |     100 | 49-62,98-118,120
+
 ## Local Development & Testing
 
 ```bash
