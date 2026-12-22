@@ -1,7 +1,4 @@
-### `charge-finder-live-updates/README.md`
-
-```markdown
-# Charge Finder — Live Updates Microservice (`charge-finder-live-updates`)
+# Charge Finder — Live Updates Microservice
 
 Node.js / Express 5 microservice that consumes **NOBIL Real-time** WebSocket availability deltas, aggregates per-station EVSE counts, caches summaries in **Redis** (`live:station:<nobilId>`), and fans out updates over **Redis Pub/Sub** and **Server-Sent Events (SSE)**.
 
